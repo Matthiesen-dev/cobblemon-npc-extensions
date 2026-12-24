@@ -1,37 +1,37 @@
 package dev.matthiesen.cobblemon_npc_extensions.common.util;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class StringUtils {
-    public static long convertToSeconds(String input) {
-        // Splits "4 days" into ["4", "days"]
-        String[] parts = input.split(" ");
-        long amount = Long.parseLong(parts[0]);
-        String unit = parts[1].toLowerCase();
+    private static final Pattern DURATION = Pattern.compile("\\s*([+-]?[0-9]+)\\s*([a-zA-Z]+)\\s*");
 
-        return switch (unit) {
-            case "w", "week", "weeks" -> amount * 604800;
-            case "d", "day", "days" -> amount * 86400;
-            case "h", "hour", "hours" -> amount * 3600;
-            case "m", "minute", "minutes" -> amount * 60;
-            case "s", "second", "seconds" -> amount;
+    public static long convertToSeconds(String input) {
+        Matcher matcher = DURATION.matcher(input);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Invalid duration: " + input);
+        }
+        long amount = Long.parseLong(matcher.group(1));
+        String unit = matcher.group(2).toLowerCase(Locale.ROOT);
+
+        long unitSeconds = switch (unit) {
+            case "w", "week", "weeks" -> 604800;
+            case "d", "day", "days" -> 86400;
+            case "h", "hour", "hours" -> 3600;
+            case "m", "minute", "minutes" -> 60;
+            case "s", "second", "seconds" -> 1;
             default -> throw new IllegalArgumentException("Unknown unit: " + unit);
         };
+        return Math.multiplyExact(amount, unitSeconds);
     }
 
     public static long convertToSecondsFromNow(String input) {
         long seconds = convertToSeconds(input);
-        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        Duration duration = checkPastDate(Duration.between(now, Instant.ofEpochSecond(seconds)));
-        return duration.getSeconds();
-    }
-
-    private static Duration checkPastDate(Duration duration) throws RuntimeException {
-        if (duration.isNegative()) {
-            throw new RuntimeException("The provided time is in the past");
+        if (seconds < 0) {
+            throw new IllegalArgumentException("The provided time is in the past");
         }
-        return duration;
+        return Instant.now().plusSeconds(seconds).getEpochSecond();
     }
 }
